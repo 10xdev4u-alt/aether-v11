@@ -1,0 +1,32 @@
+# Auto-detect text files and normalize line endings
+* text=auto eol=lf
+
+# Source code
+*.ts text diff=typescript
+*.js text diff=javascript
+*.json text
+*.html text diff=html
+*.css text diff=css
+*.md text diff=markdown
+*.yml text
+*.yaml text
+*.toml text
+
+# Shell
+*.sh text eol=lf
+Makefile text eol=lf
+
+# Config
+.gitattributes text
+.gitignore text
+.editorconfig text
+.env.example text
+
+# Binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
