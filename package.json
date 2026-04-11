@@ -1,0 +1,29 @@
+{
+  "name": "aether-proxy",
+  "version": "11.0.0",
+  "description": "Bun-based reverse proxy that translates Anthropic API to OpenAI format with a dashboard for model switching, custom endpoints, and request observability",
+  "main": "server.ts",
+  "scripts": {
+    "dev": "bun run --watch server.ts",
+    "start": "bun run server.ts",
+    "lint": "biome check src/ server.ts",
+    "format": "biome format --write src/ server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "proxy",
+    "openai",
+    "anthropic",
+    "llm",
+    "langfuse",
+    "api-gateway",
+    "streaming",
+    "dashboard",
+    "bun",
+    "typescript"
+  ],
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.0.0"
+  }
+}
