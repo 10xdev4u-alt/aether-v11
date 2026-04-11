@@ -1,11 +1,11 @@
 /**
  * Claude Code Proxy v11 — Langfuse Observability
- * 
+ *
  * Batch ingestion API with single trace per session.
  * Each API call creates a separate generation span within that trace.
  */
 
-import { randomUUID } from 'crypto'
+import { randomUUID } from 'node:crypto'
 import { getLangfuseConfig } from './config'
 
 const sessionId = `claude-proxy-${Date.now()}`
@@ -28,15 +28,17 @@ function flushLangfuse() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
     body,
-  }).then(async r => {
-    const resp = await r.json().catch(() => ({}))
-    const successes = resp.successes?.length ?? 0
-    const errors = resp.errors?.length ?? 0
-    console.log(`  📊 Langfuse: ${batch.length} events → ${r.status} | ✅ ${successes} | ❌ ${errors}`)
-    if (errors > 0) console.log(`  ❌ Errors:`, JSON.stringify(resp.errors).substring(0, 300))
-  }).catch(err => {
-    console.log(`  ❌ Langfuse network error: ${err.message}`)
   })
+    .then(async (r) => {
+      const resp = await r.json().catch(() => ({}))
+      const successes = resp.successes?.length ?? 0
+      const errors = resp.errors?.length ?? 0
+      console.log(`  📊 Langfuse: ${batch.length} events → ${r.status} | ✅ ${successes} | ❌ ${errors}`)
+      if (errors > 0) console.log('  ❌ Errors:', JSON.stringify(resp.errors).substring(0, 300))
+    })
+    .catch((err) => {
+      console.log(`  ❌ Langfuse network error: ${err.message}`)
+    })
 }
 
 function scheduleFlush() {
@@ -76,7 +78,7 @@ export function sendGeneration(
   model: string,
   usage: { inputTokens: number; outputTokens: number },
   latency: number,
-  statusMessage?: string
+  statusMessage?: string,
 ) {
   ensureTrace(model, 0, 0)
   addLangfuseEvent('generation-create', {

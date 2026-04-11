@@ -1,11 +1,11 @@
 /**
  * Claude Code Proxy v11 — Configuration Manager
- * 
+ *
  * Loads/saves config.json with runtime access and auto-save.
  */
 
-import { randomUUID } from 'crypto'
-import { DEFAULT_CONFIG, type ProxyConfig, type CustomEndpoint, type ProxySettings, type LangfuseConfig } from './types'
+import { randomUUID } from 'node:crypto'
+import { type CustomEndpoint, DEFAULT_CONFIG, type LangfuseConfig, type ProxyConfig, type ProxySettings } from './types'
 
 const CONFIG_PATH = 'config.json'
 
@@ -13,7 +13,7 @@ let config: ProxyConfig
 
 export function loadConfig(): ProxyConfig {
   try {
-    const data = require('fs').readFileSync(CONFIG_PATH, 'utf-8')
+    const data = require('node:fs').readFileSync(CONFIG_PATH, 'utf-8')
     const parsed = JSON.parse(data)
     // Merge with defaults to handle missing fields
     config = {
@@ -27,7 +27,7 @@ export function loadConfig(): ProxyConfig {
   } catch {
     config = { ...DEFAULT_CONFIG }
     // Apply environment variable overrides on first creation
-    if (process.env.PROXY_PORT) config.port = parseInt(process.env.PROXY_PORT, 10)
+    if (process.env.PROXY_PORT) config.port = Number.parseInt(process.env.PROXY_PORT, 10)
     if (process.env.BACKEND_MODEL) config.activeModelId = process.env.BACKEND_MODEL
     if (process.env.LANGFUSE_BASE_URL) config.langfuse.baseUrl = process.env.LANGFUSE_BASE_URL
     if (process.env.LANGFUSE_PUBLIC_KEY) config.langfuse.publicKey = process.env.LANGFUSE_PUBLIC_KEY
@@ -40,7 +40,7 @@ export function loadConfig(): ProxyConfig {
 
 export function saveConfig(): void {
   try {
-    require('fs').writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2))
+    require('node:fs').writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2))
   } catch (err: any) {
     console.error(`  ❌ Failed to save config: ${err.message}`)
   }
@@ -93,7 +93,7 @@ export function addCustomEndpoint(endpoint: Omit<CustomEndpoint, 'id' | 'addedAt
 }
 
 export function updateCustomEndpoint(id: string, updates: Partial<CustomEndpoint>): CustomEndpoint | null {
-  const idx = config.customEndpoints.findIndex(e => e.id === id)
+  const idx = config.customEndpoints.findIndex((e) => e.id === id)
   if (idx === -1) return null
   config.customEndpoints[idx] = { ...config.customEndpoints[idx], ...updates }
   saveConfig()
@@ -102,7 +102,7 @@ export function updateCustomEndpoint(id: string, updates: Partial<CustomEndpoint
 
 export function removeCustomEndpoint(id: string): boolean {
   const len = config.customEndpoints.length
-  config.customEndpoints = config.customEndpoints.filter(e => e.id !== id)
+  config.customEndpoints = config.customEndpoints.filter((e) => e.id !== id)
   if (config.customEndpoints.length === len) return false
   // If we removed the active endpoint, switch back to default
   if (config.activeEndpointId === id) {
@@ -113,7 +113,7 @@ export function removeCustomEndpoint(id: string): boolean {
 }
 
 export function getCustomEndpoint(id: string): CustomEndpoint | undefined {
-  return config.customEndpoints.find(e => e.id === id)
+  return config.customEndpoints.find((e) => e.id === id)
 }
 
 // Proxy settings
@@ -147,7 +147,7 @@ export function getConfigSafe(): Record<string, unknown> {
       publicKey: config.langfuse.publicKey ? maskKey(config.langfuse.publicKey) : '',
       secretKey: config.langfuse.secretKey ? maskKey(config.langfuse.secretKey) : '',
     },
-    customEndpoints: config.customEndpoints.map(ep => ({
+    customEndpoints: config.customEndpoints.map((ep) => ({
       ...ep,
       apiKey: ep.apiKey ? maskKey(ep.apiKey) : '',
     })),
@@ -156,5 +156,5 @@ export function getConfigSafe(): Record<string, unknown> {
 
 function maskKey(key: string): string {
   if (key.length <= 8) return '****'
-  return key.substring(0, 4) + '****' + key.substring(key.length - 4)
+  return `${key.substring(0, 4)}****${key.substring(key.length - 4)}`
 }

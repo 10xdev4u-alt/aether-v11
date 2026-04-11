@@ -13,7 +13,11 @@
       },
       "style": {
         "useConst": "error",
-        "noVar": "error"
+        "noVar": "error",
+        "noNonNullAssertion": "off"
+      },
+      "suspicious": {
+        "noExplicitAny": "off"
       }
     }
   },

@@ -15,7 +15,7 @@ export interface LangfuseConfig {
 export interface ProxySettings {
   maxTokens: number
   temperature: number
-  systemPromptTruncation: number  // 0 = no truncation
+  systemPromptTruncation: number // 0 = no truncation
   toolDescriptionTruncation: number // 0 = no truncation
 }
 
@@ -31,7 +31,7 @@ export interface CustomEndpoint {
 export interface ProxyConfig {
   port: number
   activeModelId: string
-  activeEndpointId: string  // "default" = use BACKEND_URL
+  activeEndpointId: string // "default" = use BACKEND_URL
   langfuse: LangfuseConfig
   customEndpoints: CustomEndpoint[]
   proxySettings: ProxySettings
@@ -71,7 +71,7 @@ export interface ModelInfo {
   name: string
   owner: string
   source: 'backend' | 'custom'
-  endpointId: string  // "default" or custom endpoint id
+  endpointId: string // "default" or custom endpoint id
 }
 
 export interface ActiveModelConfig {

@@ -1,12 +1,12 @@
 /**
  * Claude Code Proxy v11 — Model Registry
- * 
+ *
  * Manages backend models (fetched from /v1/models) and custom endpoints.
  * Resolves the active model config for the proxy to use.
  */
 
-import { getConfig, getCustomEndpoint, getActiveModelId, getActiveEndpointId } from './config'
-import type { BackendModel, ModelInfo, ActiveModelConfig } from './types'
+import { getActiveEndpointId, getActiveModelId, getConfig, getCustomEndpoint } from './config'
+import type { ActiveModelConfig, BackendModel, ModelInfo } from './types'
 
 const DEFAULT_BACKEND_URL = process.env.BACKEND_URL ?? 'https://openai.good.hidns.vip/v1'
 const DEFAULT_BACKEND_API_KEY = process.env.BACKEND_API_KEY ?? 'https://github.com/smanx/free-api'
@@ -28,7 +28,7 @@ export async function fetchBackendModels(): Promise<BackendModel[]> {
   try {
     const url = `${DEFAULT_BACKEND_URL.replace(/\/+$/, '')}/models`
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (DEFAULT_BACKEND_API_KEY) headers['Authorization'] = `Bearer ${DEFAULT_BACKEND_API_KEY}`
+    if (DEFAULT_BACKEND_API_KEY) headers.Authorization = `Bearer ${DEFAULT_BACKEND_API_KEY}`
 
     const response = await fetch(url, { method: 'GET', headers })
     if (!response.ok) {
@@ -62,7 +62,7 @@ export async function getAllModels(): Promise<ModelInfo[]> {
   const backendModels = await fetchBackendModels()
   const config = getConfig()
 
-  const models: ModelInfo[] = backendModels.map(m => ({
+  const models: ModelInfo[] = backendModels.map((m) => ({
     id: m.id,
     name: m.id,
     owner: m.owned_by || 'unknown',
@@ -89,7 +89,7 @@ export async function getAllModels(): Promise<ModelInfo[]> {
  * This tells the proxy which URL, API key, and model ID to use.
  */
 export function getActiveConfig(): ActiveModelConfig {
-  const config = getConfig()
+  const _config = getConfig()
   const endpointId = getActiveEndpointId()
 
   if (endpointId === 'default') {
@@ -124,7 +124,9 @@ export function getActiveConfig(): ActiveModelConfig {
 /**
  * Test connectivity to a custom endpoint by sending a simple prompt.
  */
-export async function testEndpoint(endpointId: string): Promise<{ success: boolean; latencyMs: number; error?: string; responsePreview?: string }> {
+export async function testEndpoint(
+  endpointId: string,
+): Promise<{ success: boolean; latencyMs: number; error?: string; responsePreview?: string }> {
   const ep = getCustomEndpoint(endpointId)
   if (!ep) {
     return { success: false, latencyMs: 0, error: 'Endpoint not found' }
@@ -134,7 +136,7 @@ export async function testEndpoint(endpointId: string): Promise<{ success: boole
   try {
     const url = `${ep.url.replace(/\/+$/, '')}/chat/completions`
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (ep.apiKey) headers['Authorization'] = ep.apiKey.startsWith('Bearer ') ? ep.apiKey : `Bearer ${ep.apiKey}`
+    if (ep.apiKey) headers.Authorization = ep.apiKey.startsWith('Bearer ') ? ep.apiKey : `Bearer ${ep.apiKey}`
 
     const response = await fetch(url, {
       method: 'POST',
@@ -165,12 +167,17 @@ export async function testEndpoint(endpointId: string): Promise<{ success: boole
 /**
  * Test the default backend endpoint.
  */
-export async function testDefaultBackend(): Promise<{ success: boolean; latencyMs: number; error?: string; responsePreview?: string }> {
+export async function testDefaultBackend(): Promise<{
+  success: boolean
+  latencyMs: number
+  error?: string
+  responsePreview?: string
+}> {
   const startTime = Date.now()
   try {
     const url = `${DEFAULT_BACKEND_URL.replace(/\/+$/, '')}/chat/completions`
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (DEFAULT_BACKEND_API_KEY) headers['Authorization'] = `Bearer ${DEFAULT_BACKEND_API_KEY}`
+    if (DEFAULT_BACKEND_API_KEY) headers.Authorization = `Bearer ${DEFAULT_BACKEND_API_KEY}`
 
     const response = await fetch(url, {
       method: 'POST',

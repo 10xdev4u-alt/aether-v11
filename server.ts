@@ -1,24 +1,24 @@
 /**
  * Claude Code Proxy v11 — Entry Point
- * 
+ *
  * Bun-based reverse proxy with dashboard UI.
  * Translates Anthropic API ↔ OpenAI API format.
  * Single port (8787) serves both proxy and dashboard.
  */
 
-import { loadConfig, getConfig } from './src/config'
-import { fetchBackendModels, getActiveConfig } from './src/models'
-import { getStats } from './src/logger'
-import { getTraceId, getSessionId, isLangfuseConfigured } from './src/langfuse'
-import { handleMessages, handleModels, handleCountTokens } from './src/proxy'
+import { loadConfig } from './src/config'
 import { handleDashboardApi } from './src/dashboard-api'
+import { getSessionId, getTraceId, isLangfuseConfigured } from './src/langfuse'
+import { getStats } from './src/logger'
+import { fetchBackendModels, getActiveConfig } from './src/models'
+import { handleCountTokens, handleMessages, handleModels } from './src/proxy'
 
 // ---------------------------------------------------------------------------
 // Load HTML dashboard (read once at startup, serve from memory)
 // ---------------------------------------------------------------------------
 let dashboardHtml: string
 try {
-  dashboardHtml = require('fs').readFileSync('ui/index.html', 'utf-8')
+  dashboardHtml = require('node:fs').readFileSync('ui/index.html', 'utf-8')
 } catch {
   dashboardHtml = '<h1>Dashboard UI not found</h1><p>ui/index.html is missing</p>'
 }
@@ -32,19 +32,21 @@ const config = loadConfig()
 const port = config.port
 
 // Fetch backend models on startup (non-blocking)
-fetchBackendModels().then(models => {
-  console.log(`  ✅ Backend models ready: ${models.length} models`)
-}).catch(err => {
-  console.log(`  ⚠️ Could not fetch backend models: ${err.message}`)
-})
+fetchBackendModels()
+  .then((models) => {
+    console.log(`  ✅ Backend models ready: ${models.length} models`)
+  })
+  .catch((err) => {
+    console.log(`  ⚠️ Could not fetch backend models: ${err.message}`)
+  })
 
 // ---------------------------------------------------------------------------
 // Server
 // ---------------------------------------------------------------------------
-const server = Bun.serve({
+const _server = Bun.serve({
   port,
   hostname: '0.0.0.0',
-  idleTimeout: 0,  // No idle timeout — prevents long SSE streams from being killed
+  idleTimeout: 0, // No idle timeout — prevents long SSE streams from being killed
 
   async fetch(req) {
     const url = new URL(req.url)
@@ -85,17 +87,20 @@ const server = Bun.serve({
     if (path === '/health') {
       const activeConfig = getActiveConfig()
       const stats = getStats()
-      return new Response(JSON.stringify({
-        status: 'ok',
-        backend: activeConfig.endpointUrl,
-        model: activeConfig.modelId,
-        endpoint: activeConfig.endpointId,
-        uptime: stats.uptime,
-        totalRequests: stats.totalRequests,
-        langfuse: isLangfuseConfigured(),
-        traceId: getTraceId(),
-        sessionId: getSessionId(),
-      }), { headers: { 'Content-Type': 'application/json' } })
+      return new Response(
+        JSON.stringify({
+          status: 'ok',
+          backend: activeConfig.endpointUrl,
+          model: activeConfig.modelId,
+          endpoint: activeConfig.endpointId,
+          uptime: stats.uptime,
+          totalRequests: stats.totalRequests,
+          langfuse: isLangfuseConfigured(),
+          traceId: getTraceId(),
+          sessionId: getSessionId(),
+        }),
+        { headers: { 'Content-Type': 'application/json' } },
+      )
     }
 
     // ---- 404 ----

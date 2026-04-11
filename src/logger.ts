@@ -1,11 +1,11 @@
 /**
  * Claude Code Proxy v11 — Request/Response Logger
- * 
+ *
  * Circular buffer storing the last N requests with full details.
  * Provides stats aggregation and paginated access.
  */
 
-import { randomUUID } from 'crypto'
+import { randomUUID } from 'node:crypto'
 import type { LogEntry, LogStats } from './types'
 
 const MAX_LOG_SIZE = 200
@@ -41,7 +41,7 @@ export function logRequest(entry: Omit<LogEntry, 'id'>): string {
 /**
  * Get recent log entries with optional pagination.
  */
-export function getLogs(limit: number = 50, offset: number = 0): LogEntry[] {
+export function getLogs(limit = 50, offset = 0): LogEntry[] {
   return logs.slice(offset, offset + limit)
 }
 
@@ -49,7 +49,7 @@ export function getLogs(limit: number = 50, offset: number = 0): LogEntry[] {
  * Get a specific log entry by ID.
  */
 export function getLog(id: string): LogEntry | undefined {
-  return logs.find(l => l.id === id)
+  return logs.find((l) => l.id === id)
 }
 
 /**

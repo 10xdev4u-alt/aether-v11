@@ -1,14 +1,28 @@
 /**
  * Claude Code Proxy v11 — Dashboard API
- * 
+ *
  * Handles all /api/* routes for the dashboard.
  * Returns JSON responses.
  */
 
-import { getConfig, setConfig, getConfigSafe, setActiveModel, setActiveEndpoint, getCustomEndpoints, addCustomEndpoint, updateCustomEndpoint, removeCustomEndpoint, getCustomEndpoint, getProxySettings, setProxySettings, getLangfuseConfig, setLangfuseConfig } from './config'
-import { getAllModels, fetchBackendModels, refreshBackendModels, testEndpoint, testDefaultBackend, getActiveConfig } from './models'
-import { getLogs, getLog, clearLogs, getStats, getLogCount } from './logger'
-import type { ApiResponse, SwitchModelRequest, AddEndpointRequest, UpdateEndpointRequest } from './types'
+import {
+  addCustomEndpoint,
+  getConfig,
+  getConfigSafe,
+  getCustomEndpoint,
+  getCustomEndpoints,
+  getLangfuseConfig,
+  getProxySettings,
+  removeCustomEndpoint,
+  setActiveModel,
+  setConfig,
+  setLangfuseConfig,
+  setProxySettings,
+  updateCustomEndpoint,
+} from './config'
+import { clearLogs, getLog, getLogCount, getLogs, getStats } from './logger'
+import { getActiveConfig, getAllModels, refreshBackendModels, testDefaultBackend, testEndpoint } from './models'
+import type { AddEndpointRequest, ApiResponse, SwitchModelRequest, UpdateEndpointRequest } from './types'
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -87,9 +101,9 @@ export async function handleDashboardApi(req: Request): Promise<Response> {
     if (path === '/api/endpoints' && method === 'GET') {
       const endpoints = getCustomEndpoints()
       // Mask API keys
-      const safe = endpoints.map(ep => ({
+      const safe = endpoints.map((ep) => ({
         ...ep,
-        apiKey: ep.apiKey ? ep.apiKey.substring(0, 8) + '****' : '',
+        apiKey: ep.apiKey ? `${ep.apiKey.substring(0, 8)}****` : '',
       }))
       return jsonResponse({ success: true, data: safe })
     }
@@ -100,7 +114,11 @@ export async function handleDashboardApi(req: Request): Promise<Response> {
         return errorResponse('name, url, and modelId are required')
       }
       // Validate URL format
-      try { new URL(body.url) } catch { return errorResponse('Invalid URL format') }
+      try {
+        new URL(body.url)
+      } catch {
+        return errorResponse('Invalid URL format')
+      }
 
       const endpoint = addCustomEndpoint({
         name: body.name,
@@ -119,14 +137,20 @@ export async function handleDashboardApi(req: Request): Promise<Response> {
       if (method === 'GET') {
         const ep = getCustomEndpoint(id)
         if (!ep) return errorResponse('Endpoint not found', 404)
-        return jsonResponse({ success: true, data: { ...ep, apiKey: ep.apiKey ? ep.apiKey.substring(0, 8) + '****' : '' } })
+        return jsonResponse({
+          success: true,
+          data: { ...ep, apiKey: ep.apiKey ? `${ep.apiKey.substring(0, 8)}****` : '' },
+        })
       }
 
       if (method === 'PUT') {
         const body: UpdateEndpointRequest = await req.json()
         const updated = updateCustomEndpoint(id, body)
         if (!updated) return errorResponse('Endpoint not found', 404)
-        return jsonResponse({ success: true, data: { ...updated, apiKey: updated.apiKey ? updated.apiKey.substring(0, 8) + '****' : '' } })
+        return jsonResponse({
+          success: true,
+          data: { ...updated, apiKey: updated.apiKey ? `${updated.apiKey.substring(0, 8)}****` : '' },
+        })
       }
 
       if (method === 'DELETE') {
@@ -150,8 +174,8 @@ export async function handleDashboardApi(req: Request): Promise<Response> {
 
     // ---- Logs ----
     if (path === '/api/logs' && method === 'GET') {
-      const limit = parseInt(url.searchParams.get('limit') || '50', 10)
-      const offset = parseInt(url.searchParams.get('offset') || '0', 10)
+      const limit = Number.parseInt(url.searchParams.get('limit') || '50', 10)
+      const offset = Number.parseInt(url.searchParams.get('offset') || '0', 10)
       const logs = getLogs(limit, offset)
       return jsonResponse({ success: true, data: logs, total: getLogCount() })
     }
@@ -193,7 +217,14 @@ export async function handleDashboardApi(req: Request): Promise<Response> {
     if (path === '/api/config' && method === 'PUT') {
       const body = await req.json()
       const updated = setConfig(body)
-      return jsonResponse({ success: true, data: { ...updated, langfuse: { ...updated.langfuse, publicKey: '****', secretKey: '****' }, customEndpoints: updated.customEndpoints.map(ep => ({ ...ep, apiKey: '****' })) } })
+      return jsonResponse({
+        success: true,
+        data: {
+          ...updated,
+          langfuse: { ...updated.langfuse, publicKey: '****', secretKey: '****' },
+          customEndpoints: updated.customEndpoints.map((ep) => ({ ...ep, apiKey: '****' })),
+        },
+      })
     }
 
     // ---- Proxy Settings ----
@@ -214,8 +245,8 @@ export async function handleDashboardApi(req: Request): Promise<Response> {
         success: true,
         data: {
           ...config,
-          publicKey: config.publicKey ? config.publicKey.substring(0, 8) + '****' : '',
-          secretKey: config.secretKey ? config.secretKey.substring(0, 8) + '****' : '',
+          publicKey: config.publicKey ? `${config.publicKey.substring(0, 8)}****` : '',
+          secretKey: config.secretKey ? `${config.secretKey.substring(0, 8)}****` : '',
         },
       })
     }
@@ -227,15 +258,14 @@ export async function handleDashboardApi(req: Request): Promise<Response> {
         success: true,
         data: {
           ...updated,
-          publicKey: updated.publicKey ? updated.publicKey.substring(0, 8) + '****' : '',
-          secretKey: updated.secretKey ? updated.secretKey.substring(0, 8) + '****' : '',
+          publicKey: updated.publicKey ? `${updated.publicKey.substring(0, 8)}****` : '',
+          secretKey: updated.secretKey ? `${updated.secretKey.substring(0, 8)}****` : '',
         },
       })
     }
 
     // ---- 404 ----
     return errorResponse(`API route not found: ${path}`, 404)
-
   } catch (err: any) {
     console.error(`  ❌ Dashboard API error: ${err.message}`)
     return errorResponse(err.message, 500)

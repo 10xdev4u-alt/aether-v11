@@ -1,6 +1,6 @@
 /**
  * Claude Code Proxy v11 — Proxy Handler
- * 
+ *
  * Translates Anthropic API format ↔ OpenAI API format.
  * Key improvements over v10:
  *   - Stream-through (no full buffering) for lower latency
@@ -10,19 +10,22 @@
  *   - Logs every request through the Request Logger
  */
 
-import { randomUUID } from 'crypto'
-import { getActiveConfig, getAllModels } from './models'
+import { randomUUID } from 'node:crypto'
 import { getProxySettings } from './config'
-import { logRequest } from './logger'
 import { sendGeneration } from './langfuse'
-import type { LogEntry } from './types'
+import { logRequest } from './logger'
+import { getActiveConfig, getAllModels } from './models'
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function safeJsonParse(str: string): unknown {
-  try { return JSON.parse(str) } catch { return {} }
+  try {
+    return JSON.parse(str)
+  } catch {
+    return {}
+  }
 }
 
 function makeSSE(event: string, data: unknown): string {
@@ -35,9 +38,8 @@ function estimateTokens(text: string): number {
 }
 
 function truncateTool(tool: any, maxLen: number): any {
-  const desc = maxLen > 0 && tool.description?.length > maxLen
-    ? tool.description.substring(0, maxLen)
-    : tool.description || ''
+  const desc =
+    maxLen > 0 && tool.description?.length > maxLen ? tool.description.substring(0, maxLen) : tool.description || ''
   return {
     type: 'function',
     function: {
@@ -50,7 +52,7 @@ function truncateTool(tool: any, maxLen: number): any {
 
 function truncateText(text: string, maxLen: number): string {
   if (!text) return text
-  if (maxLen > 0 && text.length > maxLen) return text.substring(0, maxLen) + '\n\n...[truncated]'
+  if (maxLen > 0 && text.length > maxLen) return `${text.substring(0, maxLen)}\n\n...[truncated]`
   return text
 }
 
@@ -68,7 +70,10 @@ function convertMessages(body: any, settings: { systemPromptTruncation: number }
       systemText = truncateText(body.system, settings.systemPromptTruncation)
     } else if (Array.isArray(body.system)) {
       systemText = truncateText(
-        body.system.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n'),
+        body.system
+          .filter((b: any) => b.type === 'text')
+          .map((b: any) => b.text)
+          .join('\n'),
         settings.systemPromptTruncation,
       )
     }
@@ -86,7 +91,10 @@ function convertMessages(body: any, settings: { systemPromptTruncation: number }
           textParts.push(block.text)
         } else if (block.type === 'tool_result') {
           const content = Array.isArray(block.content)
-            ? block.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n')
+            ? block.content
+                .filter((b: any) => b.type === 'text')
+                .map((b: any) => b.text)
+                .join('\n')
             : block.content || ''
           toolResults.push({
             role: 'tool',
@@ -98,7 +106,6 @@ function convertMessages(body: any, settings: { systemPromptTruncation: number }
 
       if (textParts.length) messages.push({ role: 'user', content: textParts.join('\n') })
       messages.push(...toolResults)
-
     } else if (m.role === 'assistant' && Array.isArray(m.content)) {
       const toolCalls: any[] = []
       const textParts: string[] = []
@@ -122,7 +129,6 @@ function convertMessages(body: any, settings: { systemPromptTruncation: number }
         content: textParts.length ? textParts.join('\n') : null,
         tool_calls: toolCalls.length ? toolCalls : undefined,
       })
-
     } else {
       messages.push(m)
     }
@@ -143,7 +149,7 @@ async function handleStreamingProxy(
   generationId: string,
   startTime: number,
   requestedModel: string,
-  settings: ReturnType<typeof getProxySettings>,
+  _settings: ReturnType<typeof getProxySettings>,
 ): Promise<Response> {
   const messageId = `msg_${randomUUID().replace(/-/g, '')}`
 
@@ -188,7 +194,9 @@ async function handleStreamingProxy(
 
             if (dataStr === '[DONE]') {
               // Emit any accumulated tool calls
-              for (const idx of Object.keys(toolAccum).map(Number).sort((a, b) => a - b)) {
+              for (const idx of Object.keys(toolAccum)
+                .map(Number)
+                .sort((a, b) => a - b)) {
                 const tc = toolAccum[idx]
                 if (tc.name) {
                   if (hasOpenBlock) {
@@ -196,22 +204,26 @@ async function handleStreamingProxy(
                     contentIndex++
                     hasOpenBlock = false
                   }
-                  emit(makeSSE('content_block_start', {
-                    type: 'content_block_start',
-                    index: contentIndex,
-                    content_block: {
-                      type: 'tool_use',
-                      id: tc.id || `tool_${randomUUID().replace(/-/g, '')}`,
-                      name: tc.name,
-                      input: {},
-                    },
-                  }))
-                  if (tc.args) {
-                    emit(makeSSE('content_block_delta', {
-                      type: 'content_block_delta',
+                  emit(
+                    makeSSE('content_block_start', {
+                      type: 'content_block_start',
                       index: contentIndex,
-                      delta: { type: 'input_json_delta', partial_json: tc.args },
-                    }))
+                      content_block: {
+                        type: 'tool_use',
+                        id: tc.id || `tool_${randomUUID().replace(/-/g, '')}`,
+                        name: tc.name,
+                        input: {},
+                      },
+                    }),
+                  )
+                  if (tc.args) {
+                    emit(
+                      makeSSE('content_block_delta', {
+                        type: 'content_block_delta',
+                        index: contentIndex,
+                        delta: { type: 'input_json_delta', partial_json: tc.args },
+                      }),
+                    )
                   }
                   emit(makeSSE('content_block_stop', { type: 'content_block_stop', index: contentIndex }))
                   contentIndex++
@@ -225,11 +237,13 @@ async function handleStreamingProxy(
               }
 
               const estimatedOutputTokens = estimateTokens(textContent)
-              emit(makeSSE('message_delta', {
-                type: 'message_delta',
-                delta: { stop_reason: 'end_turn', stop_sequence: null },
-                usage: { output_tokens: estimatedOutputTokens },
-              }))
+              emit(
+                makeSSE('message_delta', {
+                  type: 'message_delta',
+                  delta: { stop_reason: 'end_turn', stop_sequence: null },
+                  usage: { output_tokens: estimatedOutputTokens },
+                }),
+              )
               emit(makeSSE('message_stop', { type: 'message_stop' }))
               continue
             }
@@ -252,19 +266,21 @@ async function handleStreamingProxy(
 
               // Emit message_start on first chunk
               if (!hasEmittedStart) {
-                emit(makeSSE('message_start', {
-                  type: 'message_start',
-                  message: {
-                    id: messageId,
-                    type: 'message',
-                    role: 'assistant',
-                    content: [],
-                    model: requestedModel,
-                    stop_reason: null,
-                    stop_sequence: null,
-                    usage: { input_tokens: inputTokens, output_tokens: 0 },
-                  },
-                }))
+                emit(
+                  makeSSE('message_start', {
+                    type: 'message_start',
+                    message: {
+                      id: messageId,
+                      type: 'message',
+                      role: 'assistant',
+                      content: [],
+                      model: requestedModel,
+                      stop_reason: null,
+                      stop_sequence: null,
+                      usage: { input_tokens: inputTokens, output_tokens: 0 },
+                    },
+                  }),
+                )
                 hasEmittedStart = true
               }
 
@@ -289,18 +305,22 @@ async function handleStreamingProxy(
               // Handle text content — emit immediately for low latency
               if (delta?.content) {
                 if (!hasOpenBlock) {
-                  emit(makeSSE('content_block_start', {
-                    type: 'content_block_start',
-                    index: contentIndex,
-                    content_block: { type: 'text', text: '' },
-                  }))
+                  emit(
+                    makeSSE('content_block_start', {
+                      type: 'content_block_start',
+                      index: contentIndex,
+                      content_block: { type: 'text', text: '' },
+                    }),
+                  )
                   hasOpenBlock = true
                 }
-                emit(makeSSE('content_block_delta', {
-                  type: 'content_block_delta',
-                  index: contentIndex,
-                  delta: { type: 'text_delta', text: delta.content },
-                }))
+                emit(
+                  makeSSE('content_block_delta', {
+                    type: 'content_block_delta',
+                    index: contentIndex,
+                    delta: { type: 'text_delta', text: delta.content },
+                  }),
+                )
                 textContent += delta.content
                 totalOutputChars += delta.content.length
               }
@@ -316,11 +336,13 @@ async function handleStreamingProxy(
                 const estimatedOutputTokens = estimateTokens(textContent)
                 console.log(`  Finish: ${finishReason} | Tokens: ~${inputTokens} in / ~${estimatedOutputTokens} out`)
 
-                emit(makeSSE('message_delta', {
-                  type: 'message_delta',
-                  delta: { stop_reason: 'end_turn', stop_sequence: null },
-                  usage: { output_tokens: estimatedOutputTokens },
-                }))
+                emit(
+                  makeSSE('message_delta', {
+                    type: 'message_delta',
+                    delta: { stop_reason: 'end_turn', stop_sequence: null },
+                    usage: { output_tokens: estimatedOutputTokens },
+                  }),
+                )
                 emit(makeSSE('message_stop', { type: 'message_stop' }))
               }
             } catch {
@@ -337,7 +359,9 @@ async function handleStreamingProxy(
 
         // Build output for logging
         const output: any = { content: textContent }
-        const toolCallNames = Object.values(toolAccum).map(tc => tc.name).filter(Boolean)
+        const toolCallNames = Object.values(toolAccum)
+          .map((tc) => tc.name)
+          .filter(Boolean)
         if (toolCallNames.length > 0) output.tool_calls = toolCallNames
 
         // Log to request logger
@@ -385,7 +409,7 @@ async function handleStreamingProxy(
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
+      Connection: 'keep-alive',
     },
   })
 }
@@ -459,19 +483,22 @@ async function handleNonStreamingProxy(
     latency,
   )
 
-  return new Response(JSON.stringify({
-    id: data.id || `msg_${randomUUID().replace(/-/g, '')}`,
-    type: 'message',
-    role: 'assistant',
-    model: requestedModel,
-    content: contentBlocks.length ? contentBlocks : [{ type: 'text', text: '' }],
-    stop_reason: choice?.finish_reason === 'tool_calls' ? 'tool_use' : 'end_turn',
-    stop_sequence: null,
-    usage: { input_tokens: inputTokens, output_tokens: outputTokens },
-  }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  return new Response(
+    JSON.stringify({
+      id: data.id || `msg_${randomUUID().replace(/-/g, '')}`,
+      type: 'message',
+      role: 'assistant',
+      model: requestedModel,
+      content: contentBlocks.length ? contentBlocks : [{ type: 'text', text: '' }],
+      stop_reason: choice?.finish_reason === 'tool_calls' ? 'tool_use' : 'end_turn',
+      stop_sequence: null,
+      usage: { input_tokens: inputTokens, output_tokens: outputTokens },
+    }),
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    },
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -517,7 +544,7 @@ export async function handleMessages(req: Request): Promise<Response> {
   const endpoint = `${activeConfig.endpointUrl.replace(/\/+$/, '')}/chat/completions`
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (activeConfig.apiKey) {
-    headers['Authorization'] = activeConfig.apiKey.startsWith('Bearer ')
+    headers.Authorization = activeConfig.apiKey.startsWith('Bearer ')
       ? activeConfig.apiKey
       : `Bearer ${activeConfig.apiKey}`
   }
@@ -532,7 +559,7 @@ export async function handleMessages(req: Request): Promise<Response> {
     })
   } catch (err: any) {
     const latency = Date.now() - startTime
-    const estimatedInputTokens = estimateTokens(JSON.stringify(openaiBody.messages))
+    const _estimatedInputTokens = estimateTokens(JSON.stringify(openaiBody.messages))
 
     logRequest({
       timestamp: new Date().toISOString(),
@@ -552,12 +579,23 @@ export async function handleMessages(req: Request): Promise<Response> {
       error: err.message,
     })
 
-    sendGeneration(generationId, openaiBody, null, activeConfig.modelId, { inputTokens: 0, outputTokens: 0 }, latency, err.message)
+    sendGeneration(
+      generationId,
+      openaiBody,
+      null,
+      activeConfig.modelId,
+      { inputTokens: 0, outputTokens: 0 },
+      latency,
+      err.message,
+    )
 
-    return new Response(JSON.stringify({
-      type: 'error',
-      error: { type: 'api_error', message: err.message },
-    }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+    return new Response(
+      JSON.stringify({
+        type: 'error',
+        error: { type: 'api_error', message: err.message },
+      }),
+      { status: 500, headers: { 'Content-Type': 'application/json' } },
+    )
   }
 
   // Handle non-OK responses
@@ -583,12 +621,23 @@ export async function handleMessages(req: Request): Promise<Response> {
       error: `HTTP ${response.status}: ${err.error?.message || ''}`,
     })
 
-    sendGeneration(generationId, openaiBody, err, activeConfig.modelId, { inputTokens: 0, outputTokens: 0 }, latency, `HTTP ${response.status}`)
+    sendGeneration(
+      generationId,
+      openaiBody,
+      err,
+      activeConfig.modelId,
+      { inputTokens: 0, outputTokens: 0 },
+      latency,
+      `HTTP ${response.status}`,
+    )
 
-    return new Response(JSON.stringify({
-      type: 'error',
-      error: { type: 'api_error', message: err.error?.message || `HTTP ${response.status}` },
-    }), { status: response.status, headers: { 'Content-Type': 'application/json' } })
+    return new Response(
+      JSON.stringify({
+        type: 'error',
+        error: { type: 'api_error', message: err.error?.message || `HTTP ${response.status}` },
+      }),
+      { status: response.status, headers: { 'Content-Type': 'application/json' } },
+    )
   }
 
   // Determine response type
@@ -597,7 +646,16 @@ export async function handleMessages(req: Request): Promise<Response> {
   const isSSE = contentType.includes('text/event-stream')
 
   if (isSSE && isStreaming) {
-    return handleStreamingProxy(body, openaiBody, response, activeConfig, generationId, startTime, requestedModel, settings)
+    return handleStreamingProxy(
+      body,
+      openaiBody,
+      response,
+      activeConfig,
+      generationId,
+      startTime,
+      requestedModel,
+      settings,
+    )
   }
 
   if (isSSE && !isStreaming) {
@@ -626,7 +684,12 @@ export async function handleMessages(req: Request): Promise<Response> {
       if (message.content) contentBlocks.push({ type: 'text', text: message.content })
       if (message.tool_calls) {
         for (const tc of message.tool_calls) {
-          contentBlocks.push({ type: 'tool_use', id: tc.id, name: tc.function.name, input: safeJsonParse(tc.function.arguments) })
+          contentBlocks.push({
+            type: 'tool_use',
+            id: tc.id,
+            name: tc.function.name,
+            input: safeJsonParse(tc.function.arguments),
+          })
         }
       }
 
@@ -654,25 +717,38 @@ export async function handleMessages(req: Request): Promise<Response> {
         error: null,
       })
 
-      sendGeneration(generationId, openaiBody, { content: message.content, tool_calls: message.tool_calls }, activeConfig.modelId, { inputTokens, outputTokens }, latency)
+      sendGeneration(
+        generationId,
+        openaiBody,
+        { content: message.content, tool_calls: message.tool_calls },
+        activeConfig.modelId,
+        { inputTokens, outputTokens },
+        latency,
+      )
 
-      return new Response(JSON.stringify({
-        id: finalData.id || `msg_${randomUUID().replace(/-/g, '')}`,
-        type: 'message',
-        role: 'assistant',
-        model: requestedModel,
-        content: contentBlocks.length ? contentBlocks : [{ type: 'text', text: '' }],
-        stop_reason: choice?.finish_reason === 'tool_calls' ? 'tool_use' : 'end_turn',
-        stop_sequence: null,
-        usage: { input_tokens: inputTokens, output_tokens: outputTokens },
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(
+        JSON.stringify({
+          id: finalData.id || `msg_${randomUUID().replace(/-/g, '')}`,
+          type: 'message',
+          role: 'assistant',
+          model: requestedModel,
+          content: contentBlocks.length ? contentBlocks : [{ type: 'text', text: '' }],
+          stop_reason: choice?.finish_reason === 'tool_calls' ? 'tool_use' : 'end_turn',
+          stop_sequence: null,
+          usage: { input_tokens: inputTokens, output_tokens: outputTokens },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
     }
 
     // Fallback — couldn't parse SSE
-    return new Response(JSON.stringify({
-      type: 'error',
-      error: { type: 'api_error', message: 'Failed to parse backend SSE response' },
-    }), { status: 502, headers: { 'Content-Type': 'application/json' } })
+    return new Response(
+      JSON.stringify({
+        type: 'error',
+        error: { type: 'api_error', message: 'Failed to parse backend SSE response' },
+      }),
+      { status: 502, headers: { 'Content-Type': 'application/json' } },
+    )
   }
 
   // Standard JSON response
@@ -694,12 +770,10 @@ export async function handleModels(): Promise<Response> {
   ]
 
   // Include the active backend model
-  const backendModels = [
-    { id: config.modelId, object: 'model', created: Date.now(), owned_by: 'backend' },
-  ]
+  const backendModels = [{ id: config.modelId, object: 'model', created: Date.now(), owned_by: 'backend' }]
 
   // Include all available models from the registry
-  const registryModels = models.map(m => ({
+  const registryModels = models.map((m) => ({
     id: m.id,
     object: 'model',
     created: Date.now(),
@@ -708,7 +782,7 @@ export async function handleModels(): Promise<Response> {
 
   // Deduplicate by id
   const seen = new Set<string>()
-  const allModels = [...claudeModels, ...backendModels, ...registryModels].filter(m => {
+  const allModels = [...claudeModels, ...backendModels, ...registryModels].filter((m) => {
     if (seen.has(m.id)) return false
     seen.add(m.id)
     return true
