@@ -31,5 +31,5 @@ desktop.ini
 npm-debug.log*
 
 # Backups
-*.backup
 *.bak
+# Note: ui/index.html.backup is tracked intentionally
