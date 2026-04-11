@@ -1,0 +1,26 @@
+{
+  "port": 8787,
+  "activeModelId": "your-model-id",
+  "activeEndpointId": "default",
+  "langfuse": {
+    "baseUrl": "https://cloud.langfuse.com",
+    "publicKey": "",
+    "secretKey": ""
+  },
+  "customEndpoints": [
+    {
+      "id": "ep-example",
+      "addedAt": "2026-01-01T00:00:00.000Z",
+      "name": "Example Endpoint",
+      "url": "https://api.example.com/v1",
+      "apiKey": "your-api-key",
+      "modelId": "your-model-id"
+    }
+  ],
+  "proxySettings": {
+    "maxTokens": 16384,
+    "temperature": 0.7,
+    "systemPromptTruncation": 0,
+    "toolDescriptionTruncation": 0
+  }
+}
