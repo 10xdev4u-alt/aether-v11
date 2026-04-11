@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aether Proxy v11</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        aether: {
+          bg: '#06080d',
+          surface: '#0c1017',
+          card: '#111620',
+          border: '#1e2736',
+          'border-light': '#2a3548',
+          text: '#e2e8f0',
+          muted: '#64748b',
+          dim: '#475569',
+          accent: '#818cf8',
+          'accent-dim': '#6366f1',
+          success: '#34d399',
+          'success-dim': '#059669',
+          danger: '#fb7185',
+          'danger-dim': '#e11d48',
+          warning: '#fbbf24',
+          info: '#38bdf8',
+          purple: '#c084fc',
+          cyan: '#22d3ee',
+        }
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
+      animation: {
+        'fade-in': 'fadeIn 0.4s cubic-bezier(0.4,0,0.2,1) forwards',
+        'slide-up': 'slideUp 0.4s cubic-bezier(0.4,0,0.2,1) forwards',
+        'slide-right': 'slideRight 0.3s cubic-bezier(0.4,0,0.2,1) forwards',
+        'pulse-glow': 'pulseGlow 2s ease-in-out infinite',
+        'shimmer': 'shimmer 3s ease-in-out infinite',
+        'count-up': 'countUp 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards',
+        'ripple': 'ripple 0.6s linear',
+        'bounce-in': 'bounceIn 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards',
+      },
+      keyframes: {
+        fadeIn: { from: { opacity: '0' }, to: { opacity: '1' } },
+        slideUp: { from: { opacity: '0', transform: 'translateY(16px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        slideRight: { from: { opacity: '0', transform: 'translateX(-8px)' }, to: { opacity: '1', transform: 'translateX(0)' } },
+        pulseGlow: { '0%,100%': { boxShadow: '0 0 8px rgba(129,140,248,0.3)' }, '50%': { boxShadow: '0 0 20px rgba(129,140,248,0.6)' } },
+        shimmer: { '0%,100%': { opacity: '0.4' }, '50%': { opacity: '0.9' } },
+        countUp: { from: { transform: 'translateY(8px)', opacity: '0' }, to: { transform: 'translateY(0)', opacity: '1' } },
+        ripple: { to: { transform: 'scale(4)', opacity: '0' } },
+        bounceIn: { from: { opacity: '0', transform: 'scale(0.9)' }, to: { opacity: '1', transform: 'scale(1)' } },
+      },
+      backdropBlur: { xs: '2px' },
+    }
+  }
+}
+</script>
+<style>
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #1e2736; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #2a3548; }
+
+  /* Glass effect */
+  .glass { background: rgba(12,16,23,0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .glass-light { background: rgba(255,255,255,0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+
+  /* Gradient borders */
+  .gradient-border { position: relative; }
+  .gradient-border::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+    background: linear-gradient(135deg, #818cf8, #c084fc, #fb7185);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+
+  /* Active nav indicator */
+  .nav-active-line {
+    position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px;
+    background: linear-gradient(180deg, #818cf8, #c084fc);
+    border-radius: 0 3px 3px 0;
+  }
+
+  /* Sparkline canvas sizing */
+  .sparkline-canvas { width: 100% !important; height: 36px !important; }
+
+  /* Chart canvas */
+  .chart-canvas { max-height: 220px; }
+
+  /* Ripple container */
+  .ripple-container { position: relative; overflow: hidden; }
+  .ripple-span {
+    position: absolute; border-radius: 50%; background: rgba(129,140,248,0.25);
+    transform: scale(0); animation: ripple 0.6s linear; pointer-events: none;
+  }
+
+  /* Stagger children */
+  .stagger > *:nth-child(1) { animation-delay: 0.02s; }
+  .stagger > *:nth-child(2) { animation-delay: 0.04s; }
+  .stagger > *:nth-child(3) { animation-delay: 0.06s; }
+  .stagger > *:nth-child(4) { animation-delay: 0.08s; }
+  .stagger > *:nth-child(5) { animation-delay: 0.10s; }
+  .stagger > *:nth-child(6) { animation-delay: 0.12s; }
+  .stagger > *:nth-child(7) { animation-delay: 0.14s; }
+  .stagger > *:nth-child(8) { animation-delay: 0.16s; }
+  .stagger > *:nth-child(9) { animation-delay: 0.18s; }
+  .stagger > *:nth-child(10) { animation-delay: 0.20s; }
+
+  /* Skeleton shimmer */
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, #111620 25%, #1e2736 50%, #111620 75%);
+    background-size: 200% 100%; animation: shimmerMove 1.5s ease-in-out infinite;
+  }
+  @keyframes shimmerMove { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* Light mode overrides */
+  .light .glass { background: rgba(255,255,255,0.8); }
+  .light .glass-light { background: rgba(255,255,255,0.9); }
+</style>
+</head>
+<body class="bg-aether-bg text-aether-text font-sans h-screen overflow-hidden">
+
+<div class="flex h-screen">
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       SIDEBAR
+       ═══════════════════════════════════════════════════════════════ -->
+  <aside class="w-[260px] glass border-r border-aether-border flex flex-col shrink-0 z-20 transition-all duration-300" id="sidebar">
+    <!-- Logo -->
+    <div class="px-5 py-6 border-b border-aether-border">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-aether-accent to-aether-purple flex items-center justify-center shadow-lg shadow-aether-accent/20">
+          <i data-lucide="zap" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold bg-gradient-to-r from-aether-accent to-aether-purple bg-clip-text text-transparent tracking-tight">Aether v11</h1>
+          <p class="text-[10px] text-aether-dim uppercase tracking-[2px] font-semibold">Proxy Dashboard</p>
+        </div>
+      </div>
+      <div class="mt-4 h-[2px] bg-gradient-to-r from-aether-accent via-aether-purple to-aether-danger rounded-full animate-shimmer"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 p-3 space-y-1">
+      <div class="nav-item group flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-aether-muted hover:text-aether-text hover:bg-aether-card transition-all duration-200 relative" data-page="overview" onclick="navigateTo('overview')">
+        <div class="nav-active-line hidden"></div>
+        <i data-lucide="bar-chart-3" class="w-[18px] h-[18px] shrink-0"></i>
+        <span class="text-[13px] font-medium">Overview</span>
+      </div>
+      <div class="nav-item group flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-aether-muted hover:text-aether-text hover:bg-aether-card transition-all duration-200 relative" data-page="models" onclick="navigateTo('models')">
+        <div class="nav-active-line hidden"></div>
+        <i data-lucide="cpu" class="w-[18px] h-[18px] shrink-0"></i>
+        <span class="text-[13px] font-medium">Models</span>
+      </div>
+      <div class="nav-item group flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-aether-muted hover:text-aether-text hover:bg-aether-card transition-all duration-200 relative" data-page="endpoints" onclick="navigateTo('endpoints')">
+        <div class="nav-active-line hidden"></div>
+        <i data-lucide="link" class="w-[18px] h-[18px] shrink-0"></i>
+        <span class="text-[13px] font-medium">Endpoints</span>
+      </div>
+      <div class="nav-item group flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-aether-muted hover:text-aether-text hover:bg-aether-card transition-all duration-200 relative" data-page="logs" onclick="navigateTo('logs')">
+        <div class="nav-active-line hidden"></div>
+        <i data-lucide="scroll-text" class="w-[18px] h-[18px] shrink-0"></i>
+        <span class="text-[13px] font-medium">Request Log</span>
+      </div>
+      <div class="nav-item group flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-aether-muted hover:text-aether-text hover:bg-aether-card transition-all duration-200 relative" data-page="settings" onclick="navigateTo('settings')">
+        <div class="nav-active-line hidden"></div>
+        <i data-lucide="settings" class="w-[18px] h-[18px] shrink-0"></i>
+        <span class="text-[13px] font-medium">Settings</span>
+      </div>
+    </nav>
+
+    <!-- Footer -->
+    <div class="p-4 border-t border-aether-border space-y-3">
+      <div class="flex items-center gap-2 text-[11px] text-aether-dim font-mono">
+        <span class="w-2 h-2 rounded-full bg-aether-success shadow-[0_0_8px_rgba(52,211,153,0.5)] animate-pulse"></span>
+        <span id="sidebarModel">Loading...</span>
+      </div>
+      <button onclick="toggleTheme()" class="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-aether-card border border-aether-border text-aether-muted hover:text-aether-text hover:border-aether-border-light transition-all duration-200 text-xs font-medium">
+        <i data-lucide="sun" class="w-3.5 h-3.5" id="themeIcon"></i>
+        <span id="themeLabel">Light Mode</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MAIN CONTENT
+       ═══════════════════════════════════════════════════════════════ -->
+  <main class="flex-1 overflow-y-auto overflow-x-hidden relative" id="mainContent">
+    <!-- Ambient glow -->
+    <div class="fixed top-0 right-0 w-[500px] h-[500px] bg-aether-accent/[0.03] rounded-full blur-[120px] pointer-events-none"></div>
+    <div class="fixed bottom-0 left-[300px] w-[400px] h-[400px] bg-aether-purple/[0.02] rounded-full blur-[100px] pointer-events-none"></div>
+
+    <div class="relative z-10 p-8">
+
+      <!-- ═══════════════════════════════════════════════════════════
+           OVERVIEW PAGE
+           ═══════════════════════════════════════════════════════════ -->
+      <div class="page active" id="page-overview">
+        <h2 class="text-2xl font-extrabold tracking-tight mb-6 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-aether-accent to-aether-purple flex items-center justify-center">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-white"></i>
+          </div>
+          Overview
+        </h2>
+
+        <!-- Active Model Banner -->
+        <div class="glass rounded-xl border border-aether-border p-5 mb-7 relative overflow-hidden group hover:border-aether-accent/30 transition-all duration-300">
+          <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-aether-accent via-aether-purple to-aether-danger"></div>
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-lg font-bold bg-gradient-to-r from-aether-accent to-aether-purple bg-clip-text text-transparent font-mono" id="activeModelName">Loading...</div>
+              <div class="text-xs text-aether-muted font-mono mt-0.5" id="activeEndpointName">via default backend</div>
+            </div>
+            <div class="px-3 py-1.5 rounded-full bg-gradient-to-r from-aether-success-dim to-aether-success text-white text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+              Active
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-7 stagger">
+          <div class="glass rounded-xl border border-aether-border p-4 group hover:border-aether-accent/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-aether-accent/5 transition-all duration-300 animate-slide-up" data-type="requests">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Requests</span>
+              <div class="w-7 h-7 rounded-lg bg-aether-accent/10 flex items-center justify-center"><i data-lucide="activity" class="w-3.5 h-3.5 text-aether-accent"></i></div>
+            </div>
+            <div class="text-2xl font-extrabold font-mono tracking-tight" id="statRequests">0</div>
+            <div class="mt-2"><canvas id="sparkRequests" class="sparkline-canvas"></canvas></div>
+          </div>
+          <div class="glass rounded-xl border border-aether-border p-4 group hover:border-aether-info/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-aether-info/5 transition-all duration-300 animate-slide-up" data-type="input">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Input Tokens</span>
+              <div class="w-7 h-7 rounded-lg bg-aether-info/10 flex items-center justify-center"><i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5 text-aether-info"></i></div>
+            </div>
+            <div class="text-2xl font-extrabold font-mono tracking-tight" id="statInputTokens">0</div>
+            <div class="mt-2"><canvas id="sparkInput" class="sparkline-canvas"></canvas></div>
+          </div>
+          <div class="glass rounded-xl border border-aether-border p-4 group hover:border-aether-success/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-aether-success/5 transition-all duration-300 animate-slide-up" data-type="output">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Output Tokens</span>
+              <div class="w-7 h-7 rounded-lg bg-aether-success/10 flex items-center justify-center"><i data-lucide="arrow-up-from-line" class="w-3.5 h-3.5 text-aether-success"></i></div>
+            </div>
+            <div class="text-2xl font-extrabold font-mono tracking-tight" id="statOutputTokens">0</div>
+            <div class="mt-2"><canvas id="sparkOutput" class="sparkline-canvas"></canvas></div>
+          </div>
+          <div class="glass rounded-xl border border-aether-border p-4 group hover:border-aether-danger/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-aether-danger/5 transition-all duration-300 animate-slide-up" data-type="errors">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Errors</span>
+              <div class="w-7 h-7 rounded-lg bg-aether-danger/10 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-aether-danger"></i></div>
+            </div>
+            <div class="text-2xl font-extrabold font-mono tracking-tight" id="statErrors">0</div>
+            <div class="mt-2"><canvas id="sparkErrors" class="sparkline-canvas"></canvas></div>
+          </div>
+          <div class="glass rounded-xl border border-aether-border p-4 group hover:border-aether-warning/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-aether-warning/5 transition-all duration-300 animate-slide-up" data-type="latency">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Avg Latency</span>
+              <div class="w-7 h-7 rounded-lg bg-aether-warning/10 flex items-center justify-center"><i data-lucide="timer" class="w-3.5 h-3.5 text-aether-warning"></i></div>
+            </div>
+            <div class="text-2xl font-extrabold font-mono tracking-tight" id="statLatency">0ms</div>
+            <div class="mt-2"><canvas id="sparkLatency" class="sparkline-canvas"></canvas></div>
+          </div>
+          <div class="glass rounded-xl border border-aether-border p-4 group hover:border-aether-purple/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-aether-purple/5 transition-all duration-300 animate-slide-up" data-type="uptime">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Uptime</span>
+              <div class="w-7 h-7 rounded-lg bg-aether-purple/10 flex items-center justify-center"><i data-lucide="clock" class="w-3.5 h-3.5 text-aether-purple"></i></div>
+            </div>
+            <div class="text-2xl font-extrabold font-mono tracking-tight" id="statUptime">0s</div>
+            <div class="mt-2"><canvas id="sparkUptime" class="sparkline-canvas"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-7">
+          <div class="lg:col-span-2 glass rounded-xl border border-aether-border p-5">
+            <h3 class="text-xs text-aether-dim uppercase tracking-wider font-semibold mb-4 flex items-center gap-2">
+              <i data-lucide="trending-up" class="w-3.5 h-3.5 text-aether-accent"></i> Request Timeline
+            </h3>
+            <canvas id="chartTimeline" class="chart-canvas"></canvas>
+          </div>
+          <div class="glass rounded-xl border border-aether-border p-5">
+            <h3 class="text-xs text-aether-dim uppercase tracking-wider font-semibold mb-4 flex items-center gap-2">
+              <i data-lucide="pie-chart" class="w-3.5 h-3.5 text-aether-purple"></i> Token Distribution
+            </h3>
+            <canvas id="chartTokens" class="chart-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Recent Requests -->
+        <h3 class="text-sm font-bold mb-3 flex items-center gap-2">
+          <i data-lucide="list" class="w-4 h-4 text-aether-muted"></i> Recent Requests
+        </h3>
+        <div class="glass rounded-xl border border-aether-border overflow-hidden">
+          <table class="w-full text-sm">
+            <thead><tr class="bg-aether-card/50">
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Time</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Model</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Status</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Tokens</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Latency</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Preview</th>
+            </tr></thead>
+            <tbody id="recentLogsBody" class="divide-y divide-aether-border/50"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════
+           MODELS PAGE
+           ═══════════════════════════════════════════════════════════ -->
+      <div class="page hidden" id="page-models">
+        <h2 class="text-2xl font-extrabold tracking-tight mb-6 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-aether-accent to-aether-purple flex items-center justify-center">
+            <i data-lucide="cpu" class="w-4 h-4 text-white"></i>
+          </div>
+          Models
+        </h2>
+        <div class="flex items-center gap-3 mb-6">
+          <button onclick="refreshModels()" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-aether-accent-dim to-aether-accent text-white text-xs font-semibold hover:shadow-lg hover:shadow-aether-accent/20 hover:-translate-y-0.5 transition-all duration-200 ripple-container">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+          </button>
+          <span class="text-xs text-aether-dim font-mono" id="modelCount">Loading...</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 stagger" id="modelGrid"></div>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════
+           ENDPOINTS PAGE
+           ═══════════════════════════════════════════════════════════ -->
+      <div class="page hidden" id="page-endpoints">
+        <h2 class="text-2xl font-extrabold tracking-tight mb-6 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-aether-purple to-aether-danger flex items-center justify-center">
+            <i data-lucide="link" class="w-4 h-4 text-white"></i>
+          </div>
+          Custom Endpoints
+        </h2>
+
+        <!-- Add Form -->
+        <div class="glass rounded-xl border border-aether-border p-6 mb-6 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-aether-purple via-aether-danger to-aether-warning"></div>
+          <h3 class="text-sm font-bold mb-5 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-aether-purple"></i> Add New Endpoint
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Name</label><input id="epName" placeholder="My Custom Endpoint" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text placeholder-aether-dim focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Model ID</label><input id="epModelId" placeholder="zai-org/GLM-5.1-FP8" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text placeholder-aether-dim focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div class="md:col-span-2"><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">URL</label><input id="epUrl" placeholder="https://api.example.com/v1" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text placeholder-aether-dim focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div class="md:col-span-2"><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">API Key</label><input id="epApiKey" type="password" placeholder="Bearer sk-... or leave empty" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text placeholder-aether-dim focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+          </div>
+          <button onclick="addEndpoint()" class="mt-5 flex items-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-aether-accent-dim to-aether-accent text-white text-xs font-semibold hover:shadow-lg hover:shadow-aether-accent/20 hover:-translate-y-0.5 transition-all duration-200 ripple-container">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Endpoint
+          </button>
+        </div>
+
+        <div class="space-y-3" id="endpointList"></div>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════
+           LOGS PAGE
+           ═══════════════════════════════════════════════════════════ -->
+      <div class="page hidden" id="page-logs">
+        <h2 class="text-2xl font-extrabold tracking-tight mb-6 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-aether-success-dim to-aether-success flex items-center justify-center">
+            <i data-lucide="scroll-text" class="w-4 h-4 text-white"></i>
+          </div>
+          Request Log
+        </h2>
+        <div class="flex gap-3 mb-5">
+          <div class="flex-1 relative">
+            <i data-lucide="search" class="w-4 h-4 text-aether-dim absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="logSearch" placeholder="Search by model, endpoint, or content..." oninput="filterLogs()" class="w-full pl-10 pr-4 py-2.5 glass rounded-lg border border-aether-border text-sm text-aether-text placeholder-aether-dim focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all">
+          </div>
+          <button onclick="clearAllLogs()" class="flex items-center gap-2 px-4 py-2 rounded-lg border border-aether-danger/30 text-aether-danger text-xs font-semibold hover:bg-aether-danger/10 transition-all duration-200">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear
+          </button>
+        </div>
+        <div class="flex items-center gap-2 mb-4 text-[11px] text-aether-dim">
+          <span class="w-1.5 h-1.5 rounded-full bg-aether-success animate-pulse"></span> Auto-refreshing every 5s
+        </div>
+        <div class="glass rounded-xl border border-aether-border overflow-hidden">
+          <table class="w-full text-sm">
+            <thead><tr class="bg-aether-card/50">
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Time</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Model</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Endpoint</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Status</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">In</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Out</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Latency</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Preview</th>
+              <th class="text-left px-4 py-3 text-[10px] text-aether-dim uppercase tracking-wider font-semibold">Tools</th>
+            </tr></thead>
+            <tbody id="logBody" class="divide-y divide-aether-border/50"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════
+           SETTINGS PAGE
+           ═══════════════════════════════════════════════════════════ -->
+      <div class="page hidden" id="page-settings">
+        <h2 class="text-2xl font-extrabold tracking-tight mb-6 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-aether-warning to-aether-danger flex items-center justify-center">
+            <i data-lucide="settings" class="w-4 h-4 text-white"></i>
+          </div>
+          Settings
+        </h2>
+
+        <!-- Proxy Settings -->
+        <div class="glass rounded-xl border border-aether-border p-6 mb-5 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-aether-accent to-aether-purple"></div>
+          <h3 class="text-sm font-bold mb-5 flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-aether-accent"></i> Proxy Settings
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Max Tokens (default)</label><input id="setMaxTokens" type="number" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Temperature</label><input id="setTemperature" type="number" step="0.1" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">System Prompt Truncation (0=off)</label><input id="setSysTrunc" type="number" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Tool Description Truncation (0=off)</label><input id="setToolTrunc" type="number" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+          </div>
+          <button onclick="saveProxySettings()" class="mt-5 flex items-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-aether-accent-dim to-aether-accent text-white text-xs font-semibold hover:shadow-lg hover:shadow-aether-accent/20 hover:-translate-y-0.5 transition-all duration-200 ripple-container">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Proxy Settings
+          </button>
+        </div>
+
+        <!-- Langfuse Settings -->
+        <div class="glass rounded-xl border border-aether-border p-6 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-aether-success-dim to-aether-success"></div>
+          <h3 class="text-sm font-bold mb-5 flex items-center gap-2">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 text-aether-success"></i> Langfuse Observability
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2"><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Base URL</label><input id="setLfUrl" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Public Key</label><input id="setLfPubKey" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+            <div><label class="block text-[10px] text-aether-dim uppercase tracking-wider font-semibold mb-1.5">Secret Key</label><input id="setLfSecKey" type="password" class="w-full px-3 py-2 bg-aether-bg border border-aether-border rounded-lg text-sm font-mono text-aether-text focus:border-aether-accent focus:ring-1 focus:ring-aether-accent/30 outline-none transition-all"></div>
+          </div>
+          <button onclick="saveLangfuseSettings()" class="mt-5 flex items-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-aether-success-dim to-aether-success text-white text-xs font-semibold hover:shadow-lg hover:shadow-aether-success/20 hover:-translate-y-0.5 transition-all duration-200 ripple-container">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Langfuse Settings
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     MODAL
+     ═══════════════════════════════════════════════════════════════ -->
+<div class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center" id="logModal">
+  <div class="bg-aether-surface border border-aether-border rounded-xl w-[90%] max-w-[800px] max-h-[80vh] overflow-y-auto p-7 animate-bounce-in relative">
+    <button onclick="closeLogModal()" class="absolute top-4 right-5 w-8 h-8 rounded-lg bg-aether-card border border-aether-border flex items-center justify-center text-aether-muted hover:text-aether-text hover:border-aether-border-light transition-all">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+    <h2 class="text-lg font-bold mb-5 flex items-center gap-2"><i data-lucide="file-text" class="w-5 h-5 text-aether-accent"></i> Request Detail</h2>
+    <div id="logModalContent"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     TOAST
+     ═══════════════════════════════════════════════════════════════ -->
+<div class="fixed bottom-6 right-6 z-[200] translate-y-24 opacity-0 transition-all duration-300 backdrop-blur-xl border rounded-xl px-5 py-3 text-sm font-semibold max-w-[400px]" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     JAVASCRIPT
+     ═══════════════════════════════════════════════════════════════ -->
+<script>
+// ─── Init Lucide Icons ───
+lucide.createIcons();
+
+// ─── State ───
+let allModels = [], allLogs = [];
+let sparklines = {}, charts = {};
+let statsHistory = { requests: [], input: [], output: [], errors: [], latency: [] };
+
+// ─── Navigation ───
+function navigateTo(page) {
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.remove('bg-aether-card', 'text-aether-text');
+    n.classList.add('text-aether-muted');
+    n.querySelector('.nav-active-line')?.classList.add('hidden');
+  });
+  const activeNav = document.querySelector(`.nav-item[data-page="${page}"]`);
+  if (activeNav) {
+    activeNav.classList.add('bg-aether-card', 'text-aether-text');
+    activeNav.classList.remove('text-aether-muted');
+    activeNav.querySelector('.nav-active-line')?.classList.remove('hidden');
+  }
+  document.querySelectorAll('.page').forEach(p => { p.classList.add('hidden'); p.classList.remove('active'); });
+  const pageEl = document.getElementById('page-' + page);
+  pageEl.classList.remove('hidden');
+  void pageEl.offsetWidth;
+  pageEl.classList.add('active');
+}
+// Set initial active
+navigateTo('overview');
+
+// ─── API ───
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  return (await fetch(path, opts)).json();
+}
+
+// ─── Toast ───
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  const colors = type === 'success'
+    ? 'bg-aether-success/10 border-aether-success/30 text-aether-success shadow-[0_0_20px_rgba(52,211,153,0.2)]'
+    : 'bg-aether-danger/10 border-aether-danger/30 text-aether-danger shadow-[0_0_20px_rgba(251,113,133,0.2)]';
+  t.className = `fixed bottom-6 right-6 z-[200] backdrop-blur-xl border rounded-xl px-5 py-3 text-sm font-semibold max-w-[400px] transition-all duration-300 ${colors}`;
+  requestAnimationFrame(() => { t.style.transform = 'translateY(0)'; t.style.opacity = '1'; });
+  setTimeout(() => { t.style.transform = 'translateY(24px)'; t.style.opacity = '0'; }, 3500);
+}
+
+// ─── Theme ───
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.classList.contains('dark');
+  html.classList.toggle('dark');
+  html.classList.toggle('light');
+  localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeLabel').textContent = isDark ? 'Dark Mode' : 'Light Mode';
+  // Toggle body classes for tailwind
+  document.body.classList.toggle('bg-aether-bg', !isDark);
+  document.body.classList.toggle('bg-white', isDark);
+}
+if (localStorage.getItem('theme') === 'light') toggleTheme();
+
+// ─── Formatters ───
+const fmt = {
+  time: iso => iso ? new Date(iso).toLocaleTimeString() : '-',
+  uptime: s => s < 60 ? s + 's' : s < 3600 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm',
+  num: n => n >= 1e6 ? (n/1e6).toFixed(1) + 'M' : n >= 1e3 ? (n/1e3).toFixed(1) + 'K' : String(n),
+};
+
+// ─── Count-up ───
+function animateValue(el, end) {
+  const start = parseInt(el.dataset.prev || '0');
+  el.dataset.prev = end;
+  const dur = 500, startTime = performance.now(), diff = end - start;
+  function step(now) {
+    const p = Math.min((now - startTime) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt.num(Math.round(start + diff * eased));
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+// ─── Sparklines ───
+function createSparkline(id, data, color) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  if (sparklines[id]) sparklines[id].destroy();
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 36);
+  grad.addColorStop(0, color.replace('1)', '0.25)'));
+  grad.addColorStop(1, color.replace('1)', '0)'));
+  sparklines[id] = new Chart(ctx, {
+    type: 'line',
+    data: { labels: data.map((_,i) => i), datasets: [{ data, borderColor: color, backgroundColor: grad, borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false } }, animation: { duration: 300 } }
+  });
+}
+
+// ─── Charts ───
+function initCharts() {
+  const chartOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(12,16,23,0.95)', titleColor: '#e2e8f0', bodyColor: '#64748b', borderColor: '#1e2736', borderWidth: 1, cornerRadius: 8, padding: 10 } }, animation: { duration: 400 } };
+  const gridOpts = { grid: { color: 'rgba(30,39,54,0.5)' }, ticks: { color: '#475569', font: { size: 10 } } };
+
+  charts.timeline = new Chart(document.getElementById('chartTimeline'), {
+    type: 'line',
+    data: { labels: [], datasets: [{ label: 'Requests', data: [], borderColor: '#818cf8', backgroundColor: 'rgba(129,140,248,0.08)', borderWidth: 2, fill: true, tension: 0.4, pointRadius: 2, pointBackgroundColor: '#818cf8' }] },
+    options: { ...chartOpts, scales: { x: gridOpts, y: { ...gridOpts, beginAtZero: true } } }
+  });
+
+  charts.tokens = new Chart(document.getElementById('chartTokens'), {
+    type: 'doughnut',
+    data: { labels: ['Input', 'Output'], datasets: [{ data: [0, 0], backgroundColor: ['rgba(56,189,248,0.8)', 'rgba(52,211,153,0.8)'], borderColor: ['#38bdf8', '#34d399'], borderWidth: 2, hoverOffset: 6 }] },
+    options: { ...chartOpts, cutout: '68%', plugins: { ...chartOpts.plugins, legend: { position: 'bottom', labels: { color: '#64748b', font: { size: 11 }, padding: 12, usePointStyle: true } } } }
+  });
+}
+
+function updateCharts(d) {
+  statsHistory.requests.push(d.totalRequests);
+  statsHistory.input.push(d.totalInputTokens);
+  statsHistory.output.push(d.totalOutputTokens);
+  statsHistory.errors.push(d.totalErrors);
+  statsHistory.latency.push(d.avgLatencyMs);
+  Object.values(statsHistory).forEach(a => { if (a.length > 20) a.shift(); });
+
+  createSparkline('sparkRequests', statsHistory.requests, 'rgba(129,140,248,1)');
+  createSparkline('sparkInput', statsHistory.input, 'rgba(56,189,248,1)');
+  createSparkline('sparkOutput', statsHistory.output, 'rgba(52,211,153,1)');
+  createSparkline('sparkErrors', statsHistory.errors, 'rgba(251,113,133,1)');
+  createSparkline('sparkLatency', statsHistory.latency, 'rgba(251,191,36,1)');
+  createSparkline('sparkUptime', statsHistory.requests, 'rgba(192,132,252,1)');
+
+  if (charts.timeline) {
+    charts.timeline.data.labels.push(new Date().toLocaleTimeString());
+    charts.timeline.data.datasets[0].data.push(d.totalRequests);
+    if (charts.timeline.data.labels.length > 30) { charts.timeline.data.labels.shift(); charts.timeline.data.datasets[0].data.shift(); }
+    charts.timeline.update('none');
+  }
+  if (charts.tokens) {
+    charts.tokens.data.datasets[0].data = [d.totalInputTokens, d.totalOutputTokens];
+    charts.tokens.update('none');
+  }
+}
+
+// ─── Ripple ───
+document.addEventListener('click', e => {
+  const el = e.target.closest('.ripple-container');
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const span = document.createElement('span');
+  span.className = 'ripple-span';
+  const size = Math.max(rect.width, rect.height);
+  Object.assign(span.style, { left: (e.clientX - rect.left - size/2) + 'px', top: (e.clientY - rect.top - size/2) + 'px', width: size + 'px', height: size + 'px' });
+  el.appendChild(span);
+  setTimeout(() => span.remove(), 600);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// DATA LOADERS
+// ═══════════════════════════════════════════════════════════════
+
+async function loadOverview() {
+  try {
+    const r = await api('/api/stats');
+    if (!r.success) return;
+    const d = r.data;
+    animateValue(document.getElementById('statRequests'), d.totalRequests);
+    animateValue(document.getElementById('statInputTokens'), d.totalInputTokens);
+    animateValue(document.getElementById('statOutputTokens'), d.totalOutputTokens);
+    animateValue(document.getElementById('statErrors'), d.totalErrors);
+    document.getElementById('statLatency').textContent = d.avgLatencyMs + 'ms';
+    document.getElementById('statUptime').textContent = fmt.uptime(d.uptime);
+    document.getElementById('activeModelName').textContent = d.resolvedModel || d.activeModel;
+    document.getElementById('activeEndpointName').textContent = d.activeEndpoint === 'default' ? 'via default backend' : 'via ' + d.activeEndpoint;
+    document.getElementById('sidebarModel').textContent = d.resolvedModel || d.activeModel;
+    updateCharts(d);
+  } catch (e) { console.error(e); }
+
+  try {
+    const r = await api('/api/logs?limit=10');
+    if (!r.success) return;
+    document.getElementById('recentLogsBody').innerHTML = r.data.map(l => `
+      <tr class="hover:bg-aether-card/50 cursor-pointer transition-colors" onclick="showLogDetail('${l.id}')">
+        <td class="px-4 py-3 font-mono text-xs text-aether-muted">${fmt.time(l.timestamp)}</td>
+        <td class="px-4 py-3 font-mono text-xs">${l.model}</td>
+        <td class="px-4 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${l.error ? 'bg-aether-danger/10 text-aether-danger' : 'bg-aether-success/10 text-aether-success'}"><span class="w-1 h-1 rounded-full ${l.error ? 'bg-aether-danger' : 'bg-aether-success'}"></span>${l.response.status}</span></td>
+        <td class="px-4 py-3 font-mono text-xs text-aether-muted">${fmt.num(l.response.inputTokens)}/${fmt.num(l.response.outputTokens)}</td>
+        <td class="px-4 py-3 font-mono text-xs text-aether-muted">${l.latencyMs}ms</td>
+        <td class="px-4 py-3 text-xs text-aether-dim max-w-[250px] truncate">${l.response.contentPreview || l.error || '-'}</td>
+      </tr>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function loadModels() {
+  try {
+    const r = await api('/api/models');
+    if (!r.success) return;
+    allModels = r.data;
+    const a = await api('/api/models/active');
+    const aId = a.data?.modelId, aEp = a.data?.endpointId;
+    document.getElementById('modelCount').textContent = allModels.length + ' models available';
+    document.getElementById('modelGrid').innerHTML = allModels.map(m => {
+      const isActive = m.id === aId && m.endpointId === aEp;
+      return `
+        <div class="ripple-container glass rounded-xl border ${isActive ? 'border-aether-success/40 shadow-[0_0_20px_rgba(52,211,153,0.15)]' : 'border-aether-border hover:border-aether-accent/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-aether-accent/5'} p-4 cursor-pointer transition-all duration-300 animate-slide-up relative overflow-hidden group" onclick="switchModel('${m.id}','${m.endpointId}')">
+          ${isActive ? '<div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-aether-success-dim to-aether-success"></div>' : '<div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-aether-accent to-aether-purple opacity-0 group-hover:opacity-100 transition-opacity"></div>'}
+          ${isActive ? '<div class="absolute top-3 right-3 flex items-center gap-1 text-[10px] font-bold text-aether-success uppercase tracking-wider"><span class="w-1.5 h-1.5 rounded-full bg-aether-success animate-pulse"></span>Active</div>' : ''}
+          <div class="font-mono text-sm font-bold ${isActive ? 'text-aether-success' : ''} break-all">${m.id}</div>
+          <div class="text-xs text-aether-dim mt-1">${m.owner}</div>
+          <span class="inline-block mt-2 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${m.source === 'backend' ? 'bg-aether-accent/10 text-aether-accent' : 'bg-aether-purple/10 text-aether-purple'}">${m.source}</span>
+        </div>`;
+    }).join('');
+    lucide.createIcons();
+  } catch (e) { console.error(e); }
+}
+
+async function refreshModels() { await api('/api/models/refresh','POST'); await loadModels(); showToast('Models refreshed!'); }
+
+async function switchModel(id, ep) {
+  try {
+    const r = await api('/api/models/active','PUT',{modelId:id,endpointId:ep});
+    if (r.success) { showToast(`Switched to ${id}`); await loadModels(); await loadOverview(); }
+    else showToast(r.error||'Failed','error');
+  } catch(e) { showToast('Failed','error'); }
+}
+
+async function loadEndpoints() {
+  try {
+    const r = await api('/api/endpoints');
+    if (!r.success) return;
+    const list = document.getElementById('endpointList');
+    if (!r.data.length) { list.innerHTML = '<div class="text-center text-aether-dim py-8">No custom endpoints yet. Add one above!</div>'; return; }
+    list.innerHTML = r.data.map(ep => `
+      <div class="glass rounded-xl border border-aether-border overflow-hidden hover:border-aether-purple/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+        <div class="px-5 py-3 bg-gradient-to-r from-aether-purple/10 to-aether-danger/5 border-b border-aether-border/50 flex items-center justify-between">
+          <span class="font-bold text-sm">${ep.name}</span>
+          <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-aether-purple/10 text-aether-purple">custom</span>
+        </div>
+        <div class="px-5 py-4">
+          <div class="text-xs text-aether-dim font-mono break-all">${ep.url}</div>
+          <div class="text-xs text-aether-accent font-mono mt-1">Model: ${ep.modelId}</div>
+          <div class="flex gap-2 mt-3">
+            <button onclick="testEndpoint('${ep.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-aether-success/30 text-aether-success text-[11px] font-semibold hover:bg-aether-success/10 transition-all"><i data-lucide="flask-conical" class="w-3 h-3"></i>Test</button>
+            <button onclick="switchModel('${ep.modelId}','${ep.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-aether-accent/30 text-aether-accent text-[11px] font-semibold hover:bg-aether-accent/10 transition-all"><i data-lucide="zap" class="w-3 h-3"></i>Activate</button>
+            <button onclick="deleteEndpoint('${ep.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-aether-danger/30 text-aether-danger text-[11px] font-semibold hover:bg-aether-danger/10 transition-all"><i data-lucide="trash-2" class="w-3 h-3"></i>Delete</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    lucide.createIcons();
+  } catch(e) { console.error(e); }
+}
+
+async function addEndpoint() {
+  const name=document.getElementById('epName').value.trim(), url=document.getElementById('epUrl').value.trim(), modelId=document.getElementById('epModelId').value.trim(), apiKey=document.getElementById('epApiKey').value.trim();
+  if (!name||!url||!modelId) { showToast('Name, URL, and Model ID required','error'); return; }
+  try {
+    const r = await api('/api/endpoints','POST',{name,url,modelId,apiKey});
+    if (r.success) { showToast('Endpoint added!'); ['epName','epUrl','epModelId','epApiKey'].forEach(id=>document.getElementById(id).value=''); await loadEndpoints(); await loadModels(); }
+    else showToast(r.error||'Failed','error');
+  } catch(e) { showToast('Failed','error'); }
+}
+
+async function testEndpoint(id) {
+  showToast('Testing endpoint...');
+  try {
+    const r = await api(`/api/endpoints/${id}/test`,'POST');
+    if (r.data?.success) showToast(`Working! (${r.data.latencyMs}ms) "${r.data.responsePreview}"`);
+    else showToast(`Failed: ${r.data?.error||'Unknown'}`,'error');
+  } catch(e) { showToast('Test failed','error'); }
+}
+
+async function deleteEndpoint(id) {
+  if (!confirm('Delete this endpoint?')) return;
+  await api(`/api/endpoints/${id}`,'DELETE');
+  showToast('Endpoint deleted');
+  await loadEndpoints(); await loadModels();
+}
+
+async function loadLogs() {
+  try {
+    const r = await api('/api/logs?limit=100');
+    if (!r.success) return;
+    allLogs = r.data; renderLogs(allLogs);
+  } catch(e) { console.error(e); }
+}
+
+function renderLogs(logs) {
+  const tb = document.getElementById('logBody');
+  if (!logs.length) { tb.innerHTML = '<tr><td colspan="9" class="text-center text-aether-dim py-10">No requests logged yet</td></tr>'; return; }
+  tb.innerHTML = logs.map(l => `
+    <tr class="hover:bg-aether-card/50 cursor-pointer transition-colors" onclick="showLogDetail('${l.id}')">
+      <td class="px-4 py-3 font-mono text-xs text-aether-muted">${fmt.time(l.timestamp)}</td>
+      <td class="px-4 py-3 font-mono text-xs">${l.model}</td>
+      <td class="px-4 py-3 font-mono text-xs text-aether-muted">${l.endpoint}</td>
+      <td class="px-4 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${l.error ? 'bg-aether-danger/10 text-aether-danger' : 'bg-aether-success/10 text-aether-success'}"><span class="w-1 h-1 rounded-full ${l.error ? 'bg-aether-danger' : 'bg-aether-success'}"></span>${l.response.status}</span></td>
+      <td class="px-4 py-3 font-mono text-xs text-aether-muted">${fmt.num(l.response.inputTokens)}</td>
+      <td class="px-4 py-3 font-mono text-xs text-aether-muted">${fmt.num(l.response.outputTokens)}</td>
+      <td class="px-4 py-3 font-mono text-xs text-aether-muted">${l.latencyMs}ms</td>
+      <td class="px-4 py-3 text-xs text-aether-dim max-w-[200px] truncate">${l.response.contentPreview || l.error || '-'}</td>
+      <td class="px-4 py-3 text-xs text-aether-dim">${l.response.toolCalls?.length ? l.response.toolCalls.join(', ') : '-'}</td>
+    </tr>
+  `).join('');
+}
+
+function filterLogs() {
+  const q = document.getElementById('logSearch').value.toLowerCase();
+  if (!q) { renderLogs(allLogs); return; }
+  renderLogs(allLogs.filter(l => l.model.toLowerCase().includes(q) || l.endpoint.toLowerCase().includes(q) || (l.response.contentPreview||'').toLowerCase().includes(q) || (l.error||'').toLowerCase().includes(q)));
+}
+
+async function clearAllLogs() { if (!confirm('Clear all logs?')) return; await api('/api/logs','DELETE'); allLogs=[]; renderLogs([]); showToast('Logs cleared'); }
+
+async function showLogDetail(id) {
+  try {
+    const r = await api(`/api/logs/${id}`);
+    if (!r.success) return;
+    const l = r.data;
+    document.getElementById('logModalContent').innerHTML = `
+      <div class="grid grid-cols-2 gap-3 mb-5 text-sm">
+        <div><span class="text-aether-dim">Time:</span> <span class="font-mono">${l.timestamp}</span></div>
+        <div><span class="text-aether-dim">Model:</span> <span class="font-mono">${l.model}</span></div>
+        <div><span class="text-aether-dim">Endpoint:</span> <span class="font-mono">${l.endpoint}</span></div>
+        <div><span class="text-aether-dim">Latency:</span> <span class="font-mono">${l.latencyMs}ms</span></div>
+        <div><span class="text-aether-dim">Status:</span> <span class="${l.error?'text-aether-danger':'text-aether-success'} font-semibold">${l.error ? 'Error: '+l.error : 'OK '+l.response.status}</span></div>
+        <div><span class="text-aether-dim">Tokens:</span> <span class="font-mono">${l.response.inputTokens} in / ${l.response.outputTokens} out</span></div>
+      </div>
+      <h4 class="text-xs font-bold text-aether-dim uppercase tracking-wider mb-2">Request</h4>
+      <pre class="bg-aether-bg border border-aether-border rounded-lg p-4 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed">${JSON.stringify(l.request,null,2)}</pre>
+      <h4 class="text-xs font-bold text-aether-dim uppercase tracking-wider mb-2 mt-4">Response</h4>
+      <pre class="bg-aether-bg border border-aether-border rounded-lg p-4 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed">${JSON.stringify(l.response,null,2)}</pre>
+    `;
+    document.getElementById('logModal').classList.remove('hidden');
+    document.getElementById('logModal').classList.add('flex');
+  } catch(e) { console.error(e); }
+}
+
+function closeLogModal() {
+  document.getElementById('logModal').classList.add('hidden');
+  document.getElementById('logModal').classList.remove('flex');
+}
+
+async function loadSettings() {
+  try {
+    const p = await api('/api/settings/proxy');
+    if (p.success) { document.getElementById('setMaxTokens').value=p.data.maxTokens; document.getElementById('setTemperature').value=p.data.temperature; document.getElementById('setSysTrunc').value=p.data.systemPromptTruncation; document.getElementById('setToolTrunc').value=p.data.toolDescriptionTruncation; }
+    const l = await api('/api/settings/langfuse');
+    if (l.success) { document.getElementById('setLfUrl').value=l.data.baseUrl; document.getElementById('setLfPubKey').value=l.data.publicKey; document.getElementById('setLfSecKey').value=''; }
+  } catch(e) { console.error(e); }
+}
+
+async function saveProxySettings() {
+  try {
+    const r = await api('/api/settings/proxy','PUT',{maxTokens:parseInt(document.getElementById('setMaxTokens').value),temperature:parseFloat(document.getElementById('setTemperature').value),systemPromptTruncation:parseInt(document.getElementById('setSysTrunc').value),toolDescriptionTruncation:parseInt(document.getElementById('setToolTrunc').value)});
+    r.success ? showToast('Proxy settings saved!') : showToast(r.error||'Failed','error');
+  } catch(e) { showToast('Failed','error'); }
+}
+
+async function saveLangfuseSettings() {
+  try {
+    const body = {baseUrl:document.getElementById('setLfUrl').value};
+    const pk=document.getElementById('setLfPubKey').value.trim(), sk=document.getElementById('setLfSecKey').value.trim();
+    if(pk) body.publicKey=pk; if(sk) body.secretKey=sk;
+    const r = await api('/api/settings/langfuse','PUT',body);
+    r.success ? showToast('Langfuse settings saved!') : showToast(r.error||'Failed','error');
+  } catch(e) { showToast('Failed','error'); }
+}
+
+// ─── Auto-refresh ───
+async function refreshAll() {
+  const p = document.querySelector('.page.active')?.id;
+  if (p==='page-overview') await loadOverview();
+  else if (p==='page-models') await loadModels();
+  else if (p==='page-logs') await loadLogs();
+}
+
+// ─── Init ───
+async function init() {
+  initCharts();
+  await loadOverview();
+  await loadModels();
+  await loadEndpoints();
+  await loadLogs();
+  await loadSettings();
+  setInterval(refreshAll, 5000);
+}
+init();
+</script>
+</body>
+</html>
