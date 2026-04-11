@@ -1,0 +1,15 @@
+[Unit]
+Description=Aether Proxy v11 - Claude Code Multi-Model Gateway with Dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=princetheprogrammerbtw
+WorkingDirectory=/home/princetheprogrammerbtw/api_pxy
+ExecStart=/home/princetheprogrammerbtw/.bun/bin/bun run server.ts
+Restart=always
+RestartSec=3
+EnvironmentFile=/home/princetheprogrammerbtw/api_pxy/.env
+
+[Install]
+WantedBy=multi-user.target
